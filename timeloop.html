@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time-Loop Escape 🕐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+        }
+        
+        #gameContainer {
+            text-align: center;
+        }
+        
+        canvas {
+            border: 5px solid #fff;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            background: #add8e6;
+        }
+        
+        #instructions {
+            color: white;
+            margin-top: 20px;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .title {
+            color: white;
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <h1 class="title">🕐 Time-Loop Escape 🕐</h1>
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div id="instructions">
+            <p>WASD or Arrow Keys: Move | SPACE: Interact | R: Restart (when won)</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const LOOP_DURATION = 60; // seconds
+        const PLAYER_SPEED = 5;
+        
+        class Game {
+            constructor() {
+                this.reset();
+                this.keys = {};
+                this.setupControls();
+                this.lastTime = Date.now();
+            }
+            
+            reset() {
+                this.player = {
+                    x: 100,
+                    y: 300,
+                    radius: 25
+                };
+                
+                this.loopTimer = LOOP_DURATION;
+                this.loopCount = 0;
+                this.gameWon = false;
+                
+                this.keyCollected = false;
+                this.switchActivated = false;
+                this.bookRead = false;
+                this.candleLit = false;
+                
+                this.objects = {
+                    key: { x: 400, y: 200, size: 40, emoji: '🔑', label: 'Key', collected: false },
+                    switch: { x: 650, y: 150, size: 40, emoji: '⚡', label: 'Switch' },
+                    book: { x: 200, y: 450, size: 40, emoji: '📖', label: 'Book' },
+                    candle: { x: 550, y: 450, size: 40, emoji: '🕯️', label: 'Candle' },
+                    door: { x: 700, y: 250, width: 50, height: 80, emoji: '🚪', label: 'Door' }
+                };
+            }
+            
+            setupControls() {
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    
+                    if (e.key === ' ') {
+                        e.preventDefault();
+                        this.interact();
+                    }
+                    
+                    if (e.key.toLowerCase() === 'r' && this.gameWon) {
+                        this.reset();
+                    }
+                });
+                
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+            }
+            
+            checkCollision(objX, objY, size = 40) {
+                const distance = Math.sqrt(
+                    Math.pow(this.player.x - (objX + size/2), 2) + 
+                    Math.pow(this.player.y - (objY + size/2), 2)
+                );
+                return distance < 50;
+            }
+            
+            interact() {
+                if (this.gameWon) return;
+                
+                // Collect key
+                if (!this.keyCollected && this.checkCollision(this.objects.key.x, this.objects.key.y)) {
+                    this.keyCollected = true;
+                }
+                
+                // Activate switch (needs key)
+                if (this.keyCollected && !this.switchActivated && 
+                    this.checkCollision(this.objects.switch.x, this.objects.switch.y)) {
+                    this.switchActivated = true;
+                }
+                
+                // Read book
+                if (!this.bookRead && this.checkCollision(this.objects.book.x, this.objects.book.y)) {
+                    this.bookRead = true;
+                }
+                
+                // Light candle (needs book)
+                if (this.bookRead && !this.candleLit && 
+                    this.checkCollision(this.objects.candle.x, this.objects.candle.y)) {
+                    this.candleLit = true;
+                }
+                
+                // Check door
+                if (this.keyCollected && this.switchActivated && this.bookRead && this.candleLit &&
+                    this.checkCollision(this.objects.door.x, this.objects.door.y, 50)) {
+                    this.gameWon = true;
+                }
+            }
+            
+            update(dt) {
+                if (this.gameWon) return;
+                
+                // Update timer
+                this.loopTimer -= dt;
+                if (this.loopTimer <= 0) {
+                    this.loopTimer = LOOP_DURATION;
+                    this.loopCount++;
+                    // Reset player position
+                    this.player.x = 100;
+                    this.player.y = 300;
+                }
+                
+                // Move player
+                if (this.keys['w'] || this.keys['arrowup']) {
+                    this.player.y -= PLAYER_SPEED;
+                }
+                if (this.keys['s'] || this.keys['arrowdown']) {
+                    this.player.y += PLAYER_SPEED;
+                }
+                if (this.keys['a'] || this.keys['arrowleft']) {
+                    this.player.x -= PLAYER_SPEED;
+                }
+                if (this.keys['d'] || this.keys['arrowright']) {
+                    this.player.x += PLAYER_SPEED;
+                }
+                
+                // Keep in bounds
+                this.player.x = Math.max(30, Math.min(770, this.player.x));
+                this.player.y = Math.max(30, Math.min(570, this.player.y));
+            }
+            
+            drawCharacter(x, y) {
+                // Body
+                ctx.fillStyle = '#FFB6C1';
+                ctx.beginPath();
+                ctx.arc(x, y, this.player.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Eyes
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(x - 8, y - 5, 4, 0, Math.PI * 2);
+                ctx.arc(x + 8, y - 5, 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Smile
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(x, y + 2, 10, 0, Math.PI);
+                ctx.stroke();
+                
+                // Blush
+                ctx.fillStyle = '#FF6347';
+                ctx.beginPath();
+                ctx.arc(x - 18, y + 3, 3, 0, Math.PI * 2);
+                ctx.arc(x + 18, y + 3, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            drawObject(obj, collected = false) {
+                if (collected) return;
+                
+                // Draw box
+                ctx.fillStyle = this.getObjectColor(obj);
+                ctx.fillRect(obj.x, obj.y, obj.size, obj.size);
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(obj.x, obj.y, obj.size, obj.size);
+                
+                // Draw emoji
+                ctx.font = '24px Arial';
+                ctx.fillStyle = '#000';
+                ctx.fillText(obj.emoji, obj.x + 8, obj.y + 30);
+                
+                // Draw label
+                ctx.font = '14px Arial';
+                ctx.fillText(obj.label, obj.x - 10, obj.y + 55);
+            }
+            
+            getObjectColor(obj) {
+                if (obj.label === 'Key') return '#FFFF99';
+                if (obj.label === 'Switch') return '#90EE90';
+                if (obj.label === 'Book') return '#DDA0DD';
+                if (obj.label === 'Candle') return '#FF6347';
+                return '#FFF';
+            }
+            
+            draw() {
+                // Clear canvas
+                ctx.fillStyle = '#ADD8E6';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw room
+                ctx.fillStyle = '#FFF';
+                ctx.fillRect(50, 50, 700, 500);
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(50, 50, 700, 500);
+                
+                // Draw objects
+                this.drawObject(this.objects.key, this.keyCollected);
+                this.drawObject(this.objects.switch);
+                this.drawObject(this.objects.book);
+                this.drawObject(this.objects.candle);
+                
+                // Draw door
+                const doorColor = (this.keyCollected && this.switchActivated && 
+                                  this.bookRead && this.candleLit) ? '#90EE90' : '#FF6347';
+                ctx.fillStyle = doorColor;
+                ctx.fillRect(this.objects.door.x, this.objects.door.y, 
+                           this.objects.door.width, this.objects.door.height);
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.objects.door.x, this.objects.door.y, 
+                             this.objects.door.width, this.objects.door.height);
+                ctx.font = '24px Arial';
+                ctx.fillStyle = '#000';
+                ctx.fillText('🚪', this.objects.door.x + 10, this.objects.door.y + 35);
+                ctx.font = '14px Arial';
+                ctx.fillText('Door', this.objects.door.x + 5, this.objects.door.y + 95);
+                
+                // Draw player
+                this.drawCharacter(this.player.x, this.player.y);
+                
+                // Draw UI
+                ctx.fillStyle = '#000';
+                ctx.font = '24px Arial';
+                ctx.fillText(`Time: ${Math.ceil(this.loopTimer)}s`, 60, 90);
+                ctx.font = '18px Arial';
+                ctx.fillText(`Loop #${this.loopCount + 1}`, 60, 115);
+                
+                // Draw status
+                let statusY = 480;
+                ctx.font = '16px Arial';
+                if (this.keyCollected) {
+                    ctx.fillStyle = '#008000';
+                    ctx.fillText('✓ Key collected', 60, statusY);
+                }
+                if (this.switchActivated) {
+                    ctx.fillStyle = '#008000';
+                    ctx.fillText('✓ Switch activated', 60, statusY + 25);
+                }
+                if (this.bookRead) {
+                    ctx.fillStyle = '#008000';
+                    ctx.fillText('✓ Book read', 60, statusY + 50);
+                }
+                if (this.candleLit) {
+                    ctx.fillStyle = '#008000';
+                    ctx.fillText('✓ Candle lit', 60, statusY + 75);
+                }
+                
+                // Win screen
+                if (this.gameWon) {
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    ctx.fillStyle = '#FFFF99';
+                    ctx.font = 'bold 48px Arial';
+                    ctx.fillText('🎉 YOU ESCAPED! 🎉', 200, 250);
+                    
+                    ctx.fillStyle = '#FFF';
+                    ctx.font = '24px Arial';
+                    ctx.fillText(`Loops taken: ${this.loopCount + 1}`, 310, 300);
+                    ctx.fillText('Press R to restart', 310, 340);
+                }
+            }
+            
+            gameLoop() {
+                const now = Date.now();
+                const dt = (now - this.lastTime) / 1000;
+                this.lastTime = now;
+                
+                this.update(dt);
+                this.draw();
+                
+                requestAnimationFrame(() => this.gameLoop());
+            }
+        }
+        
+        // Start game
+        const game = new Game();
+        game.gameLoop();
+    </script>
+</body>
+</html>
